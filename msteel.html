@@ -639,10 +639,10 @@ body.dark-bg .ord-toolbar span,body.dark-bg .ord-toolbar label,body.dark-bg .pag
         <th onclick="sortOrd('area')" style="cursor:pointer;">Área ↕</th>
         <th onclick="sortOrd('estado')" style="cursor:pointer;">MSTEEL ↕</th>
         <th onclick="sortOrd('created_at')" style="cursor:pointer;" title="Fecha en que se subió al portal (fija)">F. Recepción ↕</th>
-        <th onclick="sortOrd('fecha_termino')" style="cursor:pointer;" title="Se sincroniza con la Fecha compromiso de Planificación">F. Término ↕</th><th onclick="sortOrd('msteel')" style="cursor:pointer;">Logística ↕</th><th>🖨</th><th title="Ver pletinas">🔩</th><th></th>
+        <th onclick="sortOrd('fecha_termino')" style="cursor:pointer;" title="Se sincroniza con la Fecha compromiso de Planificación">F. Término ↕</th><th>🖨</th><th title="Ver pletinas">🔩</th><th></th>
       </tr></thead>
       <tbody id="ord-body">
-        <tr><td colspan="17"><div class="empty-state">
+        <tr><td colspan="16"><div class="empty-state">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
           <p>No hay órdenes registradas</p><small>Sube un PDF para comenzar</small>
         </div></td></tr>
@@ -1408,13 +1408,6 @@ function renderOrdTable() {
       </td>
       <td style="font-size:12px;white-space:nowrap;" title="Fecha de subida al portal (no editable)">${fmt(recepcionISO(o))}</td>
       <td><input type="date" class="fi${vencida?' vencida-date':''}" value="${o.fecha_termino||''}" onchange="updateField('${o.id}','fecha_termino',this.value)" title="Enlazada con Planificación" ${dis(puedeFechasEstado)}/></td>
-      <td>
-        <select class="estado-select ${mc}" onchange="onMsteelChange(this,'${o.id}')" ${dis(puedeMsteel)}>
-          <option${o.msteel==='Pendiente'?' selected':''}>Pendiente</option>
-          <option${o.msteel==='Parcial'?' selected':''}>Parcial</option>
-          <option${o.msteel==='Entregado'?' selected':''}>Entregado</option>
-        </select>
-      </td>
       <td><button class="btn-print-of" onclick="printOF('${o.id}')" title="Imprimir OF">🖨 OF</button></td>
       <td><button class="btn-print-of" onclick="verPletinasOrden('${o.id}')" title="Ver pletinas necesarias" style="background:#e0e7ff;color:#3730a3;">🔩</button></td>
       <td>${puedeBorrar?`<button class="btn-del" onclick="confirmDelete('${o.id}')">✕</button>`:''}</td>
@@ -2360,8 +2353,8 @@ function renderDataTable() {
 // ══════════════════════════════════════════════════════
 function exportCSVOrd() {
   if (!orders.length) { toast('Sin datos','error'); return; }
-  const h=['#','Fecha','SKU','Desc1','Desc2','Cantidad','OC Cliente','OF MCH','OF Interna','Cliente','Área','MSTEEL','F.Recepción','F.Término','Logística'];
-  const rows=orders.map((o,i)=>[i+1,fmt(o.fecha),o.sku,o.descripcion1,o.descripcion2,o.cantidad,o.oc_cliente,o.of_mch,o.of_interna,o.cliente,o.area,o.estado,fmt(recepcionISO(o)),fmt(o.fecha_termino),o.msteel||'Pendiente']);
+  const h=['#','Fecha','SKU','Desc1','Desc2','Cantidad','OC Cliente','OF MCH','OF Interna','Cliente','Área','MSTEEL','F.Recepción','F.Término'];
+  const rows=orders.map((o,i)=>[i+1,fmt(o.fecha),o.sku,o.descripcion1,o.descripcion2,o.cantidad,o.oc_cliente,o.of_mch,o.of_interna,o.cliente,o.area,o.estado,fmt(recepcionISO(o)),fmt(o.fecha_termino)]);
   dlXLSX(h,rows,'ordenes_msteel.xlsx','Datos');
 }
 
