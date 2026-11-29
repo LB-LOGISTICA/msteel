@@ -2856,7 +2856,7 @@ function aplicarPermisos() {
   if (upZone) upZone.style.display = puedeSubir ? '' : 'none';
 
   const badge = document.getElementById('user-badge');
-  if (badge && currentUser) badge.textContent = `${currentUser.usuario} · ${rolLabel(rol)}${currentUser.segura?' 🔒':''}${currentUser.perms?' ⚙':''}`;
+  if (badge && currentUser) badge.textContent = `${currentUser.usuario} · ${rolLabel(rol)}${currentUser.segura?' 🔒':' ⚠ sesión antigua'}${currentUser.perms?' ⚙':''}`;
   const bkp = document.getElementById('btn-respaldo'); if (bkp) bkp.style.display = (rol==='ADMIN') ? '' : 'none';
   // Cada pestaña se muestra solo si el usuario tiene acceso a ese módulo
   document.querySelectorAll('.nav-tab').forEach(b => { const m = (b.getAttribute('onclick')||'').match(/showPage\('(\w+)'/); if (!m) return;
@@ -3458,11 +3458,11 @@ window.addEventListener('load', () => {
   // Sesión guardada
   try {
     const saved = JSON.parse(localStorage.getItem('msteel_user')||'null');
-    if (saved && saved.usuario && saved.rol) {
-      const vigente = (!saved.segura || !sbClient) ? Promise.resolve(true) : sbClient.auth.getSession().then(r => !!(r.data && r.data.session));
+    if (saved && saved.usuario && saved.rol && saved.segura) {
+      const vigente = !sbClient ? Promise.resolve(false) : sbClient.auth.getSession().then(r => !!(r.data && r.data.session));
       vigente.then(async ok => { if (ok) { currentUser = saved; ocultarLogin(); aplicarPermisos(); await loadMisPermisos(); aplicarPermisos(); } else { localStorage.removeItem('msteel_user'); mostrarLogin(); } });
     } else {
-      mostrarLogin();
+      localStorage.removeItem('msteel_user'); mostrarLogin();
     }
   } catch(e) { mostrarLogin(); }
 });
@@ -4362,9 +4362,16 @@ let permUsers = [], permRows = {};
 async function permShow() {
   if (currentUser?.rol !== 'ADMIN') return;
   const pg = document.getElementById('page-permisos');
+  if (!currentUser.segura) { pg.innerHTML = '<div class="empty-state"><p>Tu sesión es antigua (sin acceso seguro)</p><small>Pulsa <b>Cerrar sesión</b> y entra de nuevo con tu usuario y contraseña.</small></div>'; return; }
   const [u, p] = await Promise.all([sbClient.rpc('listar_usuarios'), sbClient.from('permisos_modulos').select('*')]);
   if (u.error) { pg.innerHTML = `<div class="empty-state"><p>No se pudo cargar</p><small>${esc(u.error.message)}<br>¿Ejecutaste permisos_modulos.sql?</small></div>`; return; }
   permUsers = u.data || []; permRows = {};
+  if (!permUsers.length) {
+    const ses = await sbClient.auth.getSession(), em = ses.data?.session?.user?.email || '(sin sesión)';
+    const r1 = await sbClient.rpc('mi_rol'), r2 = await sbClient.rpc('es_admin');
+    pg.innerHTML = `<div class="empty-state"><p>No se encontraron usuarios</p><small>Sesión: ${esc(em)} · mi_rol: ${esc(r1.data ?? (r1.error?.message||'—'))} · es_admin: ${esc(String(r2.data ?? (r2.error?.message||'—')))}<br>Si la sesión dice "(sin sesión)", cierra sesión y entra de nuevo. Si mi_rol está vacío, el usuario no está en la tabla usuarios (ejecuta agregar_usuario.sql). Si todo está bien y sigue vacío, envíame esta línea.</small></div>`;
+    return;
+  }
   (p.data || []).forEach(r => { (permRows[r.usuario] = permRows[r.usuario] || {})[r.modulo] = { ver: r.ver, editar: r.editar }; });
   permRender();
 }
