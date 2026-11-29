@@ -4496,21 +4496,75 @@ function downloadTemplate() {
 }
 
 // ---- Ingreso manual ----
-function openIngresoManual() {
+// Listas desplegables de Área y Cliente (editables): se guardan en Supabase (tabla catalogos) o, si aún no existe, en este equipo
+const CAT_DEF = { area:['CMR','IMR','IMPU','HCPU'], cliente:[] };
+let catExtra = { area:[], cliente:[] }, catDB = false;
+async function catLoad() {
+  try {
+    if (!sbClient) throw new Error('sin conexión');
+    const { data, error } = await sbClient.from('catalogos').select('*'); if (error) throw error;
+    catExtra = { area:[], cliente:[] }; (data||[]).forEach(r => { (catExtra[r.tipo] = catExtra[r.tipo] || []).push(r.valor); }); catDB = true;
+  } catch(e) { catDB = false; try { const l = JSON.parse(localStorage.getItem('msteel_cat')||'{}'); catExtra = { area:l.area||[], cliente:l.cliente||[] }; } catch(_) {} }
+}
+function catList(tipo) {
+  const usados = orders.map(o => tipo==='area' ? o.area : o.cliente).filter(Boolean);
+  const resto = [...new Set([...catExtra[tipo], ...usados])].filter(v => !CAT_DEF[tipo].includes(v)).sort((a,b) => a.localeCompare(b,'es'));
+  return [...CAT_DEF[tipo], ...resto];
+}
+function catSelectHTML(tipo, sel) {
+  const l = catList(tipo), etq = tipo==='area' ? 'área' : 'cliente';
+  return `<option value="">— Elegir ${etq} —</option>${l.map(v => `<option value="${ea(v)}" ${v===sel?'selected':''}>${esc(v)}</option>`).join('')}<option value="__nuevo__">➕ Agregar ${tipo==='area'?'nueva área':'nuevo cliente'}…</option>`;
+}
+async function catAdd(tipo) {
+  const etq = tipo==='area' ? 'área' : 'cliente';
+  let v = (prompt(tipo==='area' ? 'Nombre de la nueva área (ej: CMR):' : 'Nombre del nuevo cliente:') || '').trim(); if (!v) return null;
+  if (tipo==='area') v = v.toUpperCase();
+  if (!catList(tipo).some(x => x.toLowerCase()===v.toLowerCase())) {
+    let ok = false;
+    if (catDB && sbClient) { const { error } = await sbClient.from('catalogos').insert([{ tipo, valor:v }]); ok = !error; if (error) toast('No se pudo guardar en la base: '+errBD(error),'error'); }
+    catExtra[tipo].push(v);
+    if (!ok) { try { localStorage.setItem('msteel_cat', JSON.stringify(catExtra)); } catch(e) {} if (!catDB) toast(`${etq} agregado solo en este equipo (para compartirlo con todos, ejecuta catalogos.sql)`,'error'); }
+    logMovimiento('Órdenes','Agregar '+etq, v);
+  } else v = catList(tipo).find(x => x.toLowerCase()===v.toLowerCase());
+  return v;
+}
+async function manCat(el, tipo) {
+  if (el.value !== '__nuevo__') { manPrev(); return; }
+  const v = await catAdd(tipo);
+  el.innerHTML = catSelectHTML(tipo, v || ''); manPrev();
+}
+const pad3 = n => { const x = parseInt(n); return isNaN(x) ? '' : String(x).padStart(3,'0'); };
+function manDesc() {
+  const g = id => (document.getElementById('man-'+id)||{}).value || '';
+  const n = pad3(g('plano')); if (!n) return '';
+  const suf = g('sufijo').trim().replace(/^-+/,'');
+  return `${g('pref')}-${n}${suf ? '-'+suf : ''}`;
+}
+async function openIngresoManual() {
   if (!tienePermiso('subir')) { toast('No tienes permiso para ingresar órdenes','error'); return; }
-  const areas = [...new Set(orders.map(o=>o.area).filter(Boolean))].sort(), clis = [...new Set(orders.map(o=>o.cliente).filter(Boolean))].sort();
+  await catLoad();
   let ov = document.getElementById('man-ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'man-ov'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10003;display:flex;align-items:center;justify-content:center;padding:1rem;'; document.body.appendChild(ov); }
-  const st = 'width:100%;border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:13px;box-sizing:border-box;';
-  const f = (id,l,extra='',span='') => `<label style="font-size:11px;font-weight:600;color:var(--text2);${span}">${l}<input id="man-${id}" ${extra} oninput="manPrev()" style="${st}"/></label>`;
-  ov.innerHTML = `<div style="background:#fff;border-radius:14px;padding:1.1rem 1.3rem;width:min(560px,100%);max-height:92vh;overflow:auto;color:#1e293b;">
+  const st = 'width:100%;border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:13px;box-sizing:border-box;background:#fff;';
+  const lb = 'font-size:11px;font-weight:600;color:var(--text2);';
+  const f = (id,l,extra='',span='') => `<label style="${lb}${span}">${l}<input id="man-${id}" ${extra} oninput="manPrev()" style="${st}"/></label>`;
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;padding:1.1rem 1.3rem;width:min(580px,100%);max-height:92vh;overflow:auto;color:#1e293b;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3>✍ Ingreso manual de orden</h3><button onclick="manCerrar()" style="border:none;background:none;font-size:18px;cursor:pointer;">✕</button></div>
-    <datalist id="man-dl-area">${areas.map(a=>`<option value="${ea(a)}">`).join('')}</datalist><datalist id="man-dl-cli">${clis.map(a=>`<option value="${ea(a)}">`).join('')}</datalist>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      ${f('num','# (número del SKU)','type="number" placeholder="Ej: 1937"')}${f('area','Área','list="man-dl-area" placeholder="Ej: CMR" style="text-transform:uppercase"')}
+      ${f('num','# (número del SKU)','type="number" placeholder="Ej: 1937"')}
+      <label style="${lb}">Área<select id="man-area" onchange="manCat(this,'area')" style="${st}">${catSelectHTML('area','')}</select></label>
       ${f('of','OF','placeholder="Ej: 20261125 E1"')}${f('oc','OC','placeholder="Ej: 51555"')}
-      ${f('cliente','Cliente','list="man-dl-cli" placeholder="Ej: Pucobre Biocobre"','grid-column:1/-1;')}
-      ${f('desc1','Description 1 JDE','placeholder="Ej: MSF-MC-034-001"')}${f('qty','Qty','type="number" min="1" placeholder="Ej: 13"')}
+      <label style="${lb}grid-column:1/-1;">Cliente<select id="man-cliente" onchange="manCat(this,'cliente')" style="${st}">${catSelectHTML('cliente','')}</select></label>
+      <div style="grid-column:1/-1;border:1px dashed #cbd5e1;border-radius:10px;padding:8px 10px;">
+        <div style="${lb}margin-bottom:4px;">Description 1 JDE — escribe solo el número del plano</div>
+        <div style="display:grid;grid-template-columns:1.1fr 1fr 1.2fr;gap:8px;align-items:end;">
+          <label style="${lb}">Tipo<select id="man-pref" onchange="manPrev()" style="${st}"><option>MSF-MC</option><option>MCO-MC</option></select></label>
+          <label style="${lb}">N° de plano<input id="man-plano" type="number" min="0" placeholder="Ej: 34" oninput="manPrev()" style="${st}"/></label>
+          <label style="${lb}">Final<input id="man-sufijo" value="001" oninput="manPrev()" placeholder="001" style="${st}"/></label>
+        </div>
+        <div id="man-desc" style="margin-top:6px;font-size:14px;font-weight:700;color:#0F6E56;">—</div>
+      </div>
+      ${f('qty','Qty','type="number" min="1" placeholder="Ej: 13"','grid-column:1/-1;')}
     </div>
     <div id="man-prev" style="margin-top:10px;padding:8px 10px;background:#f1f5f9;border-radius:8px;font-size:12px;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
@@ -4520,25 +4574,27 @@ function openIngresoManual() {
   ov.style.display = 'flex'; manPrev();
 }
 function manCerrar() { const o = document.getElementById('man-ov'); if (o) o.style.display = 'none'; }
-function manRow() { const v = id => document.getElementById('man-'+id).value; return mkRowNuevo({ num:v('num'), area:v('area'), of:v('of'), oc:v('oc'), cliente:v('cliente'), desc1:v('desc1'), qty:v('qty') }); }
+function manRow() { const v = id => document.getElementById('man-'+id).value; const cat = x => x==='__nuevo__' ? '' : x;
+  return mkRowNuevo({ num:v('num'), area:cat(v('area')), of:v('of'), oc:v('oc'), cliente:cat(v('cliente')), desc1:manDesc(), qty:v('qty') }); }
 function manPrev() {
   const r = manRow(), e = document.getElementById('man-prev'); if (!e) return;
+  const d = document.getElementById('man-desc'); if (d) d.textContent = r.descripcion1 || '—';
   e.innerHTML = `SKU: <b>${esc(r.sku.replace(/-$/,''))}</b> · OF Interna: <b>${nextOfInterna()}</b> (automática) · F. Término: <b>${fmt(r.fecha_termino)}</b> (6 días hábiles; se puede cambiar después)`;
 }
 async function manGuardar(otra) {
   const r = manRow(), falta = [];
   if (!document.getElementById('man-num').value.trim()) falta.push('#'); if (!r.area) falta.push('Área'); if (!r.of_mch) falta.push('OF');
-  if (!r.cliente) falta.push('Cliente'); if (!r.descripcion1) falta.push('Description 1 JDE'); if (!(r.cantidad > 0)) falta.push('Qty');
+  if (!r.cliente) falta.push('Cliente'); if (!r.descripcion1) falta.push('N° de plano'); if (!(r.cantidad > 0)) falta.push('Qty');
   if (falta.length) { toast('Falta: '+falta.join(', '),'error'); return; }
   if (orders.some(o => claveOrden(o) === claveOrden(r)) && !confirm('Ya existe una orden igual (mismo SKU, OF, OC, cliente, descripción y cantidad). ¿Guardarla de todos modos?')) return;
   r.of_interna = nextOfInterna();
   try {
     if (sbClient) { const { data, error } = await sbClient.from(TABLE).insert([r]).select(); if (error) throw error; orders.unshift(data[0]); }
     else { r.id = Date.now()+Math.random(); orders.unshift(r); }
-  } catch(e) { toast('Error: '+e.message,'error'); return; }
+  } catch(e) { toast('Error: '+errBD(e),'error'); return; }
   renderOrdTable(); logMovimiento('Órdenes','Ingreso manual',`${r.sku} · ${r.of_interna} · ${r.cliente}`);
   toast(`✓ Orden guardada: ${r.sku} → ${r.of_interna}`,'success');
-  if (otra) { ['num','of','oc','desc1','qty'].forEach(i => document.getElementById('man-'+i).value = ''); manPrev(); document.getElementById('man-num').focus(); } else manCerrar();
+  if (otra) { ['num','of','oc','plano','qty'].forEach(i => document.getElementById('man-'+i).value = ''); manPrev(); document.getElementById('man-num').focus(); } else manCerrar();
 }
 
 // ---- Vista previa antes de importar (formato nuevo) ----
