@@ -3671,7 +3671,7 @@ function dlXLSX(h, rows, name, sheet, extra) {
 async function modLoad(key) {
   if (!sbClient) { toast('Conecta Supabase primero','error'); return; }
   const { data, error } = await sbClient.from(MODS[key].table).select('*').order('created_at',{ascending:false});
-  if (error) { toast('Error: '+error.message+' (¿ejecutaste el SQL de tablas nuevas?)','error'); return; }
+  if (error) { toast('Error: '+errBD(error),'error'); return; }
   modData[key] = data || [];
 }
 async function modShow(key) {
@@ -3841,7 +3841,7 @@ let planRows = [];
 async function planLoadExtra() {
   if (!sbClient) return;
   const { data, error } = await sbClient.from('planificacion').select('*');
-  if (error) { toast('Error planificación: '+error.message+' (¿ejecutaste el SQL actualizado?)','error'); return; }
+  if (error) { toast('Error planificación: '+errBD(error),'error'); return; }
   planExtra = {}; (data||[]).forEach(r => planExtra[String(r.orden_id)] = r);
 }
 async function planShow() {
@@ -4027,7 +4027,7 @@ async function otLoadAll() {
     sbClient.from('ordenes_trabajo').select('*').order('created_at',{ascending:false}),
     sbClient.from('operarios').select('*').order('nombre'),
     sbClient.from('supervisores').select('*').order('nombre')]);
-  if (a.error || b.error || c.error) toast('Error: '+(a.error||b.error||c.error).message+' (¿ejecutaste el SQL actualizado?)','error');
+  if (a.error || b.error || c.error) toast('Error: '+errBD(a.error||b.error||c.error),'error');
   otList = a.data || []; otOperarios = (b.data&&b.data.length) ? b.data : OT_OP_DEF; otSupervisores = ((c.data&&c.data.length) ? c.data : [{nombre:'Manuel Pinto'}]).map(x => x.nombre==='MANUEL PINTO' ? {...x, nombre:'Manuel Pinto'} : x);
 }
 const otAvance = r => { const t = (r.tareas||[]).reduce((a,x)=>a+(+x.total||0),0), d = (r.tareas||[]).reduce((a,x)=>a+(+x.diaria||0),0); return t ? Math.round(d/t*100) : 0; };
@@ -4578,6 +4578,13 @@ function prevEdit(i, k, v) {
 function prevClose(ok) {
   const st = prevState; document.getElementById('prev-ov').style.display = 'none'; prevState = null;
   st.resolve(ok ? st.rows.filter(x=>x.sel).map(x => ({ file:x.file, row:x.row })) : null);
+}
+
+// Mensaje claro cuando la base responde "permission denied"
+function errBD(error) {
+  const m = (error && error.message) || String(error);
+  if (error && (error.code === '42501' || /permission denied/i.test(m))) return 'Sin permiso en la base de datos. Cierra sesión y entra de nuevo; si sigue, ejecuta arreglar_permisos.sql en Supabase. ('+m+')';
+  return m + ' (¿ejecutaste el SQL actualizado?)';
 }
 </script>
 </body>
