@@ -3538,17 +3538,15 @@ async function printOF(id) {
     <div class="of-grid">
       <div class="of-field"><div class="of-label">SKU / Código</div><div class="of-value green mono">${o.sku||''}</div></div>
       <div class="of-field"><div class="of-label">Cantidad</div><div class="of-value green">${o.cantidad||0} <span style="font-size:13px;font-weight:500;color:#64748b;">unidades</span></div></div>
-      <div class="of-field"><div class="of-label">Descripción Principal</div><div class="of-value">${o.descripcion1||''}</div></div>
-      <div class="of-field"><div class="of-label">Descripción Secundaria</div><div class="of-value" style="font-size:14px;">${o.descripcion2||''}</div></div>
-      <div class="of-field"><div class="of-label">Fecha</div><div class="of-value mono" style="font-size:14px;">${fmt(o.fecha)}</div></div>
-      <div class="of-field"><div class="of-label">MSTEEL</div><div class="of-value"><span class="estado-badge est-${o.estado||'Pendiente'}">${o.estado||'Pendiente'}</span></div></div>
-      <div class="of-field"><div class="of-label">OC Cliente</div><div class="of-value mono" style="font-size:14px;">${o.oc_cliente||''}</div></div>
-      <div class="of-field"><div class="of-label">OF MCH</div><div class="of-value mono" style="font-size:14px;">${o.of_mch||''}</div></div>
+      <div class="of-field"><div class="of-label">Description 1 JDE</div><div class="of-value">${o.descripcion1||''}</div></div>
+      <div class="of-field"><div class="of-label">Área</div><div class="of-value"><span style="background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;">${o.area||''}</span></div></div>
+      <div class="of-field"><div class="of-label">OC</div><div class="of-value mono" style="font-size:14px;">${o.oc_cliente||''}</div></div>
+      <div class="of-field"><div class="of-label">OF</div><div class="of-value mono" style="font-size:14px;">${o.of_mch||''}</div></div>
       <div class="of-field"><div class="of-label">OF Interna</div><div class="of-value mono" style="font-size:14px;">${o.of_interna||''}</div></div>
       <div class="of-field"><div class="of-label">Cliente</div><div class="of-value">${o.cliente||''}</div></div>
-      <div class="of-field"><div class="of-label">Área</div><div class="of-value"><span style="background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;">${o.area||''}</span></div></div>
+      <div class="of-field"><div class="of-label">F. Subida</div><div class="of-value mono" style="font-size:14px;">${fmt(recepcionISO(o))}</div></div>
       <div class="of-field"><div class="of-label">F. Término (compromiso)</div><div class="of-value mono" style="font-size:14px;">${fmt(o.fecha_termino)}</div></div>
-      <div class="of-field"><div class="of-label">Logística</div><div class="of-value"><span class="estado-badge est-${o.msteel||'Pendiente'}">${o.msteel||'Pendiente'}</span></div></div>
+      <div class="of-field"><div class="of-label">Estado</div><div class="of-value"><span class="estado-badge est-${o.estado||'Pendiente'}">${o.estado||'Pendiente'}</span></div></div>
     </div>
     <div class="sigs">
       <div class="sig"><div class="sig-line">Entregado MSTEEL</div></div>
