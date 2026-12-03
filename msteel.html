@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="MSTEEL"/>
-<title>MSTEEL — Órdenes de Fabricación</title>
+<title>MSTEEL — M&amp;E Soluciones empresariales</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -36,7 +36,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .logo-slot img{width:100%;height:100%;object-fit:contain;display:none;}
 .logo-slot svg{pointer-events:none;}
 .logo-slot input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
-#sidebar-title{color:#fff;font-size:13px;font-weight:800;letter-spacing:.3px;line-height:1.2;}
+#sidebar-title{color:#fff;font-size:12px;font-weight:800;letter-spacing:.3px;line-height:1.2;}
 #sidebar-sub{color:rgba(255,255,255,.6);font-size:10px;font-weight:500;margin-top:2px;letter-spacing:.5px;}
 
 /* ── NAV TABS (sidebar vertical) ── */
@@ -323,7 +323,8 @@ body.dark-bg .ord-toolbar span,body.dark-bg .ord-toolbar label,body.dark-bg .pag
           <rect x="13" y="2" width="5" height="16" rx="1" fill="#a7f3d0"/>
         </svg>
       </div>
-      <div style="font-size:13px;font-weight:800;color:#0F6E56;letter-spacing:1px;text-transform:uppercase;">MULTOTEC STEEL</div>
+      <div style="font-size:13px;font-weight:800;color:#0F6E56;letter-spacing:.5px;text-transform:uppercase;">M&amp;E Soluciones empresariales</div>
+      <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:2px;margin-top:2px;">MSTEEL</div>
       <div style="font-size:18px;font-weight:700;color:#1a202c;margin-top:4px;">Iniciar sesión</div>
     </div>
     <div id="login-form">
@@ -398,8 +399,8 @@ body.dark-bg .ord-toolbar span,body.dark-bg .ord-toolbar label,body.dark-bg .pag
         <input type="file" accept="image/*" onchange="uploadLogo(this)"/>
       </div>
       <div>
-        <div id="sidebar-title">MSTEEL</div>
-        <div id="sidebar-sub">MULTOTEC STEEL</div>
+        <div id="sidebar-title">M&amp;E Soluciones empresariales</div>
+        <div id="sidebar-sub">MSTEEL</div>
       </div>
     </div>
   </div>
@@ -417,6 +418,7 @@ body.dark-bg .ord-toolbar span,body.dark-bg .ord-toolbar label,body.dark-bg .pag
     <button class="nav-tab" id="nav-data" style="display:none;" title="BOM / Data" onclick="showPage('data',this)"><span class="nav-ico">🗄</span><span class="nav-txt">BOM / Data</span></button>
     <button class="nav-tab" id="nav-movimientos" style="display:none;" title="Movimientos" onclick="showPage('movimientos',this)"><span class="nav-ico">🛡</span><span class="nav-txt">Movimientos</span></button>
     <button class="nav-tab" id="nav-permisos" style="display:none;" title="Permisos" onclick="showPage('permisos',this)"><span class="nav-ico">🔐</span><span class="nav-txt">Permisos</span></button>
+    <button class="nav-tab" id="nav-licencias" style="display:none;" title="Licencias" onclick="showPage('licencias',this)"><span class="nav-ico">💳</span><span class="nav-txt">Licencias</span></button>
   </div>
 
   <!-- Footer: usuario + acciones -->
@@ -800,6 +802,7 @@ body.dark-bg .ord-toolbar span,body.dark-bg .ord-toolbar label,body.dark-bg .pag
 <div id="page-control_horas" class="page"></div>
 
 <div id="page-permisos" class="page"></div>
+<div id="page-licencias" class="page"></div>
 
 <div id="page-data" class="page">
   <div class="ord-toolbar" style="flex-wrap:wrap;gap:8px;">
@@ -966,7 +969,7 @@ const TABLE_MOV = 'movimientos';
 //  NAV
 // ══════════════════════════════════════════════════════
 function showPage(id, el) {
-  if (id === 'permisos' ? currentUser?.rol !== 'ADMIN' : (PERM_MODS.some(m => m.id===id) && !modVer(id))) { toast('No tienes acceso a este módulo','error'); return; }
+  if ((id === 'permisos' || id === 'licencias') ? currentUser?.rol !== 'ADMIN' : (PERM_MODS.some(m => m.id===id) && !modVer(id))) { toast('No tienes acceso a este módulo','error'); return; }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-' + id).classList.add('active');
@@ -978,6 +981,7 @@ function showPage(id, el) {
   if (id === 'control_horas') modShow(id);
   if (id === 'ordenes_trabajo') otShow();
   if (id === 'permisos') permShow();
+  if (id === 'licencias') licShow();
   if (id === 'planificacion') planShow();
   if (id === 'gantt') ganttShow();
   if (id === 'marca') marcaInit();
@@ -2809,10 +2813,15 @@ async function intentarLogin() {
     } else { errEl.textContent = 'Sin conexión a la base de datos'; return; }
   }
   try {
-    let rol = null, segura = false, operario = null, nombre = usuario;
+    let rol = null, segura = false, operario = null, nombre = usuario, licData = null;
     // 1) acceso seguro (Supabase Auth): usuario@msteel.app
     const a = await sbClient.auth.signInWithPassword({ email: usuario.toLowerCase()+'@msteel.app', password });
     if (!a.error && a.data && a.data.session) {
+      const lic = await sbClient.rpc('mi_licencia');
+      if (!lic.error && lic.data) {
+        if (!lic.data.exento && lic.data.estado !== 'activa') { await sbClient.auth.signOut(); errEl.textContent = licMensaje(lic.data); return; }
+        licData = lic.data;
+      }
       const r = await sbClient.rpc('mi_rol');
       if (r.error || !r.data) { await sbClient.auth.signOut(); errEl.textContent = 'Tu usuario seguro no tiene rol asignado (falta ejecutar el SQL paso 1).'; return; }
       rol = r.data; segura = true;
@@ -2824,7 +2833,7 @@ async function intentarLogin() {
       if (!data || !data.length) { errEl.textContent = 'Usuario o contraseña incorrectos'; return; }
       rol = data[0].rol; nombre = data[0].usuario;
     }
-    currentUser = { usuario: nombre, rol, segura, operario };
+    currentUser = { usuario: nombre, rol, segura, operario, licencia: licData };
     await loadMisPermisos();
     localStorage.setItem('msteel_user', JSON.stringify(currentUser));
     ocultarLogin();
@@ -2838,6 +2847,7 @@ async function intentarLogin() {
     if (!segura) toast('⚠ Sesión sin protección: pide crear tu usuario seguro', 'error');
     logMovimiento('Sistema', 'Inicio de sesión', `${currentUser.usuario} (${rolLabel(currentUser.rol)})${segura?' 🔒':''}`);
     respaldoRecordatorio();
+    iniciarVigilanciaLicencia();
   } catch(e) { errEl.textContent = 'Error: ' + e.message; }
 }
 
@@ -2857,10 +2867,11 @@ function aplicarPermisos() {
 
   const badge = document.getElementById('user-badge');
   if (badge && currentUser) badge.textContent = `${currentUser.usuario} · ${rolLabel(rol)}${currentUser.segura?' 🔒':' ⚠ sesión antigua'}${currentUser.perms?' ⚙':''}`;
+  actualizarBadgeLicencia();
   const bkp = document.getElementById('btn-respaldo'); if (bkp) bkp.style.display = (rol==='ADMIN') ? '' : 'none';
   // Cada pestaña se muestra solo si el usuario tiene acceso a ese módulo
   document.querySelectorAll('.nav-tab').forEach(b => { const m = (b.getAttribute('onclick')||'').match(/showPage\('(\w+)'/); if (!m) return;
-    b.style.display = m[1]==='permisos' ? (rol==='ADMIN' ? '' : 'none') : (modVer(m[1]) ? '' : 'none'); });
+    b.style.display = (m[1]==='permisos' || m[1]==='licencias') ? (rol==='ADMIN' ? '' : 'none') : (modVer(m[1]) ? '' : 'none'); });
   const act = (document.querySelector('.page.active')?.id || '').replace('page-','');
   if (PERM_MODS.some(x => x.id===act) && !modVer(act)) {
     const f = PERM_MODS.find(x => modVer(x.id));
@@ -3460,7 +3471,7 @@ window.addEventListener('load', () => {
     const saved = JSON.parse(localStorage.getItem('msteel_user')||'null');
     if (saved && saved.usuario && saved.rol && saved.segura) {
       const vigente = !sbClient ? Promise.resolve(false) : sbClient.auth.getSession().then(r => !!(r.data && r.data.session));
-      vigente.then(async ok => { if (ok) { currentUser = saved; ocultarLogin(); aplicarPermisos(); await loadMisPermisos(); aplicarPermisos(); } else { localStorage.removeItem('msteel_user'); mostrarLogin(); } });
+      vigente.then(async ok => { if (ok) { currentUser = saved; ocultarLogin(); aplicarPermisos(); await loadMisPermisos(); aplicarPermisos(); if (await verificarLicencia()) iniciarVigilanciaLicencia(); } else { localStorage.removeItem('msteel_user'); mostrarLogin(); } });
     } else {
       localStorage.removeItem('msteel_user'); mostrarLogin();
     }
@@ -4647,6 +4658,100 @@ function errBD(error) {
   if (error && (error.code === '42501' || /permission denied/i.test(m))) return 'Sin permiso en la base de datos. Cierra sesión y entra de nuevo; si sigue, ejecuta arreglar_permisos.sql en Supabase. ('+m+')';
   return m + ' (¿ejecutaste el SQL actualizado?)';
 }
+
+// ══════════════════════════════════════════════════════
+//  LICENCIAS POR USUARIO (30 días · bloqueo automático)
+// ══════════════════════════════════════════════════════
+const LIC_PRECIO = 15000, LIC_AVISO = 5;
+const clp = n => '$' + Number(n||0).toLocaleString('es-CL');
+function licCalc(r) {
+  if (!r || !r.inicio) return { est:'sin_activar', rest:null, vence:null };
+  const v = _d(r.inicio); v.setDate(v.getDate() + (+r.dias || 30));
+  const rest = Math.round((v - _d(_iso(new Date())))/864e5);
+  return { est: rest > 0 ? 'activa' : 'vencida', rest, vence: _iso(v) };
+}
+function licMensaje(d) {
+  return d.estado==='vencida' ? `Tu licencia venció el ${fmt(d.vence)}. Contacta a M&E Soluciones empresariales para renovarla.`
+                              : 'Tu usuario aún no está activado. Contacta a M&E Soluciones empresariales.';
+}
+function licenciaBloqueo(d) {
+  try { sbClient && sbClient.auth.signOut(); } catch(e) {}
+  localStorage.removeItem('msteel_user'); currentUser = null;
+  mostrarLogin(); document.getElementById('login-error').textContent = licMensaje(d);
+}
+// Consulta la licencia del usuario conectado; si ya no está vigente, lo saca
+async function verificarLicencia() {
+  if (!currentUser?.segura || !sbClient) return true;
+  const { data, error } = await sbClient.rpc('mi_licencia');
+  if (error || !data) return true;                 // si el SQL aún no se ejecutó, no se bloquea
+  currentUser.licencia = data; actualizarBadgeLicencia();
+  if (data.exento || data.estado === 'activa') return true;
+  licenciaBloqueo(data); return false;
+}
+let licTimer = null;
+function iniciarVigilanciaLicencia() {
+  if (licTimer) return;
+  licTimer = setInterval(() => { if (currentUser) verificarLicencia(); }, 10*60*1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && currentUser) verificarLicencia(); });
+}
+(function(){ const st = document.createElement('style'); st.textContent = 'body.sb-collapsed #lic-badge{display:none;} #lic-badge{font-size:11px;font-weight:700;padding:5px 9px;border-radius:8px;margin:2px 0 4px;line-height:1.3;}'; document.head.appendChild(st); })();
+function actualizarBadgeLicencia() {
+  const ub = document.getElementById('user-badge'); if (!ub) return;
+  let lb = document.getElementById('lic-badge');
+  if (!lb) { lb = document.createElement('div'); lb.id = 'lic-badge'; ub.insertAdjacentElement('afterend', lb); }
+  const L = currentUser?.licencia;
+  if (!L) { lb.style.display = 'none'; return; }
+  lb.style.display = '';
+  if (L.exento) { lb.textContent = '♾ Sin límite de uso'; lb.style.cssText += ';background:rgba(255,255,255,.12);color:#e2e8f0;'; return; }
+  const n = L.restantes;
+  if (n <= LIC_AVISO) { lb.textContent = `⏳ Te quedan ${n} día${n===1?'':'s'} de licencia`; lb.style.background = '#fed7aa'; lb.style.color = '#9a3412'; }
+  else { lb.textContent = `✅ Licencia: ${n} días`; lb.style.background = '#bbf7d0'; lb.style.color = '#166534'; }
+}
+
+// ---- Módulo 💳 Licencias (solo Admin) ----
+let licUsers = [], licRows = {};
+async function licShow() {
+  if (currentUser?.rol !== 'ADMIN') return;
+  const pg = document.getElementById('page-licencias');
+  const [u, l] = await Promise.all([sbClient.rpc('listar_usuarios'), sbClient.from('licencias').select('*')]);
+  if (u.error || l.error) { pg.innerHTML = `<div class="empty-state"><p>No se pudo cargar</p><small>${esc((u.error||l.error).message)}<br>¿Ejecutaste licencias.sql?</small></div>`; return; }
+  licUsers = (u.data || []).filter(x => x.usuario !== 'lbustos'); licRows = {};
+  (l.data || []).forEach(r => licRows[r.usuario] = r);
+  licRender();
+}
+function licRender() {
+  const pg = document.getElementById('page-licencias'), col = { activa:'#bbf7d0', vencida:'#fecaca', sin_activar:'#e2e8f0' };
+  const cal = licUsers.map(u => ({ u, r: licRows[u.usuario], c: licCalc(licRows[u.usuario]) }));
+  const act = cal.filter(x => x.c.est==='activa'), porVencer = act.filter(x => x.c.rest <= LIC_AVISO), bloq = cal.filter(x => x.c.est!=='activa');
+  const ingreso = act.reduce((a,x) => a + (+(x.r?.precio ?? LIC_PRECIO)), 0);
+  const chip = (t, v, c) => `<div style="background:${c};border-radius:10px;padding:8px 14px;min-width:130px;"><div style="font-size:11px;color:#475569;">${t}</div><div style="font-size:18px;font-weight:800;color:#1e293b;">${v}</div></div>`;
+  pg.innerHTML = `<div class="ord-toolbar"><h2>💳 Licencias de uso</h2></div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:10px;">Cada usuario tiene <b>30 días</b> desde la fecha de inicio. Al cumplirse, se bloquea solo (la base de datos le niega todo). Para renovar usa <b>↻ Restablecer</b> (30 días desde hoy) o <b>＋30 días</b>. LBUSTOS no tiene límite. Sin fecha = usuario sin activar (bloqueado).</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${chip('Activas',act.length,'#bbf7d0')}${chip('Por vencer (≤'+LIC_AVISO+' días)',porVencer.length,'#fed7aa')}${chip('Bloqueadas / sin activar',bloq.length,'#fecaca')}${chip('Ingreso mensual (activas)',clp(ingreso),'#dbeafe')}</div>
+    <div class="table-wrap"><table class="ord-tbl"><thead><tr><th>Usuario</th><th>Rol</th><th>Fecha de inicio</th><th>Días</th><th>Vence</th><th>Restantes</th><th>Valor mensual</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+    ${cal.length ? cal.map(({u,r,c}) => `<tr><td><b>${esc(u.usuario.toUpperCase())}</b></td><td style="font-size:11px;">${esc(rolLabel(u.rol)||u.rol)}</td>
+      <td><input type="date" value="${r?.inicio||''}" onchange="licCambiar('${u.usuario}','inicio',this.value||null)" style="border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:12px;"/></td>
+      <td><input type="number" min="1" value="${r?.dias||30}" onchange="licCambiar('${u.usuario}','dias',+this.value||30)" style="width:56px;border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:12px;"/></td>
+      <td style="font-size:12px;">${c.vence?fmt(c.vence):'—'}</td>
+      <td style="text-align:center;"><span style="background:${c.est==='activa'?(c.rest<=LIC_AVISO?'#fed7aa':'#bbf7d0'):col[c.est]};padding:2px 10px;border-radius:12px;font-weight:700;font-size:12px;">${c.est==='sin_activar'?'—':Math.max(c.rest,0)+' d'}</span></td>
+      <td><input type="number" min="0" step="1000" value="${r?.precio ?? LIC_PRECIO}" onchange="licCambiar('${u.usuario}','precio',+this.value||0)" style="width:84px;border:1px solid var(--border);border-radius:6px;padding:3px 5px;font-size:12px;"/></td>
+      <td style="font-size:12px;font-weight:700;color:${c.est==='activa'?'#16a34a':'#dc2626'};">${c.est==='activa'?'Activa':c.est==='vencida'?'Vencida (bloqueado)':'Sin activar (bloqueado)'}</td>
+      <td style="white-space:nowrap;"><button class="btn-primary" style="padding:3px 9px;font-size:11px;" onclick="licRestablecer('${u.usuario}')" title="30 días desde hoy">↻ Restablecer</button>
+        <button class="btn-primary" style="padding:3px 9px;font-size:11px;background:#475569;" onclick="licSumar('${u.usuario}')" title="Sumar 30 días a la licencia actual">＋30 días</button>
+        <button class="btn-primary" style="padding:3px 9px;font-size:11px;background:#dc2626;" onclick="licBloquear('${u.usuario}')" title="Bloquear ahora">⛔</button></td></tr>`).join('')
+      : '<tr><td colspan="9"><div class="empty-state"><p>No hay otros usuarios</p><small>Crea usuarios con agregar_usuario.sql y aparecerán aquí</small></div></td></tr>'}
+    </tbody></table></div>`;
+}
+async function licGuardar(usuario, cambios, detalle) {
+  const { error } = await sbClient.from('licencias').upsert({ usuario, ...cambios, actualizado: new Date().toISOString() }, { onConflict:'usuario' });
+  if (error) { toast('Error: '+errBD(error),'error'); licRender(); return; }
+  licRows[usuario] = { ...(licRows[usuario]||{ usuario, dias:30, precio:LIC_PRECIO }), ...cambios };
+  logMovimiento('Licencias', detalle, usuario); toast('✓ Licencia actualizada','success'); licRender();
+}
+const licCambiar = (u, campo, v) => licGuardar(u, { [campo]: v }, 'Editar '+campo);
+const licRestablecer = u => { if (confirm(`¿Restablecer la licencia de ${u.toUpperCase()}? Tendrá 30 días desde hoy.`)) licGuardar(u, { inicio:_iso(new Date()), dias:30 }, 'Restablecer 30 días'); };
+function licSumar(u) { const r = licRows[u]; if (!r || !r.inicio) return licGuardar(u, { inicio:_iso(new Date()), dias:30 }, 'Activar 30 días'); licGuardar(u, { dias:(+r.dias||30)+30 }, 'Sumar 30 días'); }
+const licBloquear = u => { if (confirm(`¿Bloquear a ${u.toUpperCase()} ahora?`)) licGuardar(u, { inicio:null }, 'Bloquear'); };
 </script>
 </body>
 </html>
